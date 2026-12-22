@@ -36,8 +36,8 @@ stored token with `sentiniel logout`.
    ```
 
    If cloning is impractical, `--force-remote` writes to the default branch instead. It requires
-   `--confirm`, commits the original to `.sentiniel-quarantine/<path>` before changing anything,
-   skips advisory findings, and refuses to run without a token that can push:
+   `--confirm`, saves the original to the local Sentiniel cache before changing anything (the payload
+   is never committed back to the repository), skips advisory findings, and refuses to run without a token that can push:
 
    ```sh
    sentiniel run --owner YOUR_ACCOUNT --apply --confirm --force-remote
