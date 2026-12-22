@@ -503,7 +503,9 @@ func (c *GitHubClient) deleteFile(repo, path, branch, message, sha string) (stri
 }
 
 // Remediate fixes a finding directly on the remote branch. It is only called after explicit user
-// confirmation, keeps a copy under .sentiniel-quarantine, and never touches advisory findings.
+// confirmation, saves a copy of the original locally as evidence, and never touches advisory
+// findings. The original is never committed to the repository: keeping payload bytes in repo
+// history lets the infection be checked out and re-armed later.
 func (t GitHubTarget) Remediate(f Finding, mode Mode) (string, error) {
 	if mode == DryRun {
 		return "dry-run: no remote changes", nil
@@ -534,12 +536,6 @@ func (t GitHubTarget) Remediate(f Finding, mode Mode) (string, error) {
 	if !remove && bytes.Equal(updated, original.Data) {
 		return message, nil
 	}
-	quarantine := ".sentiniel-quarantine/" + f.Path
-	if _, err := t.Client.file(t.Repo, quarantine, branch); err != nil {
-		if _, err := t.Client.putFile(t.Repo, quarantine, branch, "sentiniel: preserve "+f.Path, original.Data, ""); err != nil {
-			return "", fmt.Errorf("preserve original: %w", err)
-		}
-	}
 	var sha string
 	if remove {
 		sha, err = t.Client.deleteFile(t.Repo, f.Path, branch, "sentiniel: "+message, original.SHA)
@@ -549,7 +545,28 @@ func (t GitHubTarget) Remediate(f Finding, mode Mode) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return message + "; original preserved in .sentiniel-quarantine (commit " + shortSHA(sha) + ")", nil
+	if evidence, err := writeLocalEvidence(t.Repo, f.Path, original.Data); err == nil {
+		return message + "; original saved at " + evidence + " (commit " + shortSHA(sha) + ")", nil
+	}
+	return message + " (commit " + shortSHA(sha) + ")", nil
+}
+
+// writeLocalEvidence stores the removed original outside the repository so the payload is not
+// committed back into git history.
+func writeLocalEvidence(repo, path string, data []byte) (string, error) {
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	repo = strings.ReplaceAll(strings.Trim(repo, "/"), "/", string(os.PathSeparator))
+	evidence := filepath.Join(dir, "sentiniel", "quarantine", repo, filepath.FromSlash(path))
+	if err := os.MkdirAll(filepath.Dir(evidence), 0o700); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(evidence, data, 0o600); err != nil {
+		return "", err
+	}
+	return evidence, nil
 }
 
 func shortSHA(sha string) string {

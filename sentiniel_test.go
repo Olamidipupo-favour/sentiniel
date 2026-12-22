@@ -328,6 +328,8 @@ func jsonStatus(code int, body string) *http.Response {
 
 func TestRemoteRemediateDeletesPayloadAndPreservesOriginal(t *testing.T) {
 	payload := []byte("obfuscated payload")
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
 	fake := &fakeGitHub{
 		files: map[string][]byte{KnownPayloadPath: payload},
 		sha:   map[string]string{KnownPayloadPath: "blob-sha"},
@@ -343,8 +345,12 @@ func TestRemoteRemediateDeletesPayloadAndPreservesOriginal(t *testing.T) {
 	if fake.deleted != KnownPayloadPath {
 		t.Fatalf("deleted %q, want %q", fake.deleted, KnownPayloadPath)
 	}
-	if got := fake.written[".sentiniel-quarantine/"+KnownPayloadPath]; string(got) != string(payload) {
-		t.Fatalf("quarantine copy = %q, want the original payload", got)
+	if _, ok := fake.written[".sentiniel-quarantine/"+KnownPayloadPath]; ok {
+		t.Fatalf("payload was committed back into the repository quarantine")
+	}
+	evidence := filepath.Join(cache, "sentiniel", "quarantine", "o", "r", filepath.FromSlash(KnownPayloadPath))
+	if got, err := os.ReadFile(evidence); err != nil || string(got) != string(payload) {
+		t.Fatalf("local evidence = %q, %v; want the original payload", got, err)
 	}
 }
 

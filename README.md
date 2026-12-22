@@ -92,8 +92,8 @@ a worm can push to a branch you do not deploy from. Findings then record the bra
 `action --force-remote` writes the fix to that branch.
 
 Remote repositories are never modified unless you ask twice. `--force-remote --apply --confirm`
-writes directly to the default branch instead: it commits the original to
-`.sentiniel-quarantine/<path>`, then removes the payload or rewrites `.vscode/tasks.json`. Each fix
+writes directly to the default branch instead: it saves the original to the local Sentiniel cache as evidence
+(never committing payload bytes back into the repository), then removes the payload or rewrites `.vscode/tasks.json`. Each fix
 is a commit on your default branch, so branch protection and reviews still apply where configured.
 Prefer `--clone` when you can.
 
@@ -102,8 +102,8 @@ Prefer `--clone` when you can.
 `scan` is always read-only and rejects `--apply` or `--confirm`. `action` consumes a reviewed
 findings plan and defaults to dry-run; `--mode apply --confirm` is required to change local files.
 `run` chains scan and action but still requires `--apply --confirm`. Apply mode preserves originals
-in `.sentiniel-quarantine`, removes the known folder-open task, and does not automatically apply
-heuristic findings.
+in `.sentiniel-quarantine` locally (remote remediation saves them to the local cache instead of committing them)
+and does not automatically apply heuristic findings.
 
 Use `--exclude` only for intentional fixtures or approved generated content; exclusions are not
 evidence of cleanliness. It applies to local and remote scans and to remediation, so
